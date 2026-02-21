@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Class - Điểm Danh Tiện Lợi</title>
+    <!-- Tailwind CSS for UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- QR Code Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- QR Code Scanner (Updated CDN for better reliability) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <!-- Excel Export Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f0f0;
+            color: #333;
+            padding-bottom: 80px;
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .primary-bg { background-color: #3498db; }
+        .primary-text { color: #3498db; }
+        
+        #reader {
+            width: 100% !important;
+            border: none !important;
+        }
+        
+        #reader__dashboard_section_csr button {
+            background-color: #3498db !important;
+            color: white !important;
+            padding: 8px 16px !important;
+            border-radius: 8px !important;
+            border: none !important;
+            cursor: pointer !important;
+        }
+
+        #footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #1a202c;
+            color: white;
+            text-align: center;
+            padding: 12px;
+            font-size: 13px;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header / Navigation -->
+    <nav class="bg-white border-b sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2" onclick="showView('dashboard')" class="cursor-pointer">
+                    <i class="bi bi-qr-code-scan primary-text text-2xl"></i>
+                    <span class="font-bold text-xl tracking-tight hidden sm:block">QR Class <span class="text-blue-500">Pro</span></span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="showView('dashboard')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100"><i class="bi bi-grid-fill mr-1"></i> Dashboard</button>
+                    <button onclick="showView('reports')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100"><i class="bi bi-file-earmark-bar-graph mr-1"></i> Báo cáo</button>
+                    <button onclick="showView('settings')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100"><i class="bi bi-gear mr-1"></i> Cài đặt</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <!-- DASHBOARD VIEW -->
+        <section id="view-dashboard" class="view-content">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold">Bảng điều khiển</h1>
+                    <p class="text-gray-500 text-sm">Quản lý lớp học và điểm danh hàng ngày</p>
+                </div>
+                <button onclick="openAddClassModal()" class="primary-bg text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 hover:opacity-90 transition-all">
+                    <i class="bi bi-plus-lg"></i> Thêm Lớp Mới
+                </button>
+            </div>
+
+            <div id="class-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Class cards will be injected here -->
+            </div>
+        </section>
+
+        <!-- CLASS DETAIL / STUDENT LIST VIEW -->
+        <section id="view-class-detail" class="view-content hidden">
+            <div class="flex items-center gap-2 text-gray-500 mb-4 cursor-pointer hover:text-blue-500 transition-all" onclick="showView('dashboard')">
+                <i class="bi bi-arrow-left"></i> Quay lại Dashboard
+            </div>
+            
+            <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h2 id="detail-class-name" class="text-2xl font-bold">Tên Lớp</h2>
+                        <p id="detail-class-stats" class="text-gray-500 text-sm">Đang tải dữ liệu...</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openScanner()" class="primary-bg text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
+                            <i class="bi bi-camera"></i> Quét Điểm Danh
+                        </button>
+                        <button onclick="openAddStudentModal()" class="bg-green-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
+                            <i class="bi bi-person-plus"></i> Thêm Học Sinh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl card-shadow overflow-hidden">
+                <div class="p-4 border-b flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="relative w-full sm:w-64">
+                        <i class="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="student-search" onkeyup="filterStudents()" placeholder="Tìm học sinh..." class="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <select id="filter-attendance" onchange="filterStudents()" class="border rounded-lg px-3 py-2 text-sm focus:outline-none w-full sm:w-auto">
+                            <option value="all">Tất cả trạng thái</option>
+                            <option value="present">Đã có mặt</option>
+                            <option value="absent">Vắng mặt</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b">
+                            <tr>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">STT</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Mã HS</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Họ và Tên</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Trạng thái (Hôm nay)</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- REPORTS VIEW -->
+        <section id="view-reports" class="view-content hidden">
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold">Báo cáo điểm danh</h1>
+                <p class="text-gray-500 text-sm">Xem và xuất dữ liệu điểm danh theo ngày</p>
+            </div>
+            <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Chọn Lớp</label>
+                        <select id="report-class-select" class="w-full border rounded-lg px-3 py-2"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Chọn Ngày</label>
+                        <input type="date" id="report-date-select" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="generateReport()" class="primary-bg text-white w-full px-4 py-2 rounded-lg font-medium">Xem báo cáo</button>
+                    </div>
+                </div>
+            </div>
+            <div id="report-result" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold">Kết quả báo cáo</h3>
+                    <button onclick="exportToExcel()" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                        <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+                    </button>
+                </div>
+                <div class="bg-white rounded-xl card-shadow overflow-hidden overflow-x-auto">
+                    <table id="report-table" class="w-full text-left">
+                        <thead class="bg-gray-50 border-b">
+                            <tr>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Mã HS</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Họ và Tên</th>
+                                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SETTINGS VIEW -->
+        <section id="view-settings" class="view-content hidden text-center py-10">
+            <i class="bi bi-gear text-6xl text-gray-300 mb-4"></i>
+            <h2 class="text-2xl font-bold mb-2">Cài đặt hệ thống</h2>
+            <p class="text-gray-500 mb-8 max-w-md mx-auto">Dữ liệu được lưu trữ cục bộ trên trình duyệt (LocalStorage).</p>
+            <button onclick="resetData()" class="bg-red-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-red-600">XÓA TOÀN BỘ DỮ LIỆU</button>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <div id="footer">
+        <p>Phát triển bởi <strong>Thầy Tống Phước Khải</strong> - Trường THCS Đa Phước Vĩnh Hậu An Giang <i class="bi bi-heart-fill text-red-500"></i></p>
+        <p class="mt-1 opacity-75">Chúc các em luôn luôn học tốt chăm ngoan <i class="bi bi-star-fill text-yellow-400"></i></p>
+    </div>
+
+    <!-- MODALS -->
+    <!-- Add/Edit Class Modal -->
+    <div id="modal-class" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <h3 id="modal-class-title" class="text-xl font-bold mb-4">Thêm Lớp Mới</h3>
+            <div class="space-y-4">
+                <input type="text" id="input-class-id" placeholder="Mã Lớp (VD: 10A1)" class="w-full border rounded-lg px-3 py-2">
+                <input type="text" id="input-class-name" placeholder="Tên Lớp (VD: Lớp 10A1)" class="w-full border rounded-lg px-3 py-2">
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModals()" class="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-lg">Hủy</button>
+                <button onclick="saveClass()" class="px-4 py-2 primary-bg text-white rounded-lg">Lưu lại</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Student Modal -->
+    <div id="modal-student" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <h3 id="modal-student-title" class="text-xl font-bold mb-4">Thêm Học Sinh</h3>
+            <div class="space-y-4">
+                <input type="text" id="input-student-id" placeholder="Mã Học Sinh" class="w-full border rounded-lg px-3 py-2">
+                <input type="text" id="input-student-name" placeholder="Họ và Tên" class="w-full border rounded-lg px-3 py-2">
+                <div id="qr-preview-container" class="hidden flex flex-col items-center border p-4 rounded-lg bg-gray-50">
+                    <div id="student-qr-code"></div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModals()" class="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-lg">Hủy</button>
+                <button onclick="saveStudent()" class="px-4 py-2 primary-bg text-white rounded-lg">Lưu lại</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scanner Modal -->
+    <div id="modal-scanner" class="fixed inset-0 bg-black hidden z-[60] flex flex-col items-center justify-center">
+        <div class="relative w-full max-w-lg aspect-square bg-gray-900 overflow-hidden sm:rounded-2xl">
+            <div id="reader" class="w-full h-full"></div>
+            <button onclick="closeScanner()" class="absolute top-4 right-4 bg-white/20 hover:bg-white/40 text-white w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="mt-6 text-center text-white px-6 w-full max-w-md">
+            <h3 id="scanner-status" class="text-xl font-bold mb-1">Sẵn sàng quét</h3>
+            <p id="scanner-info" class="text-sm opacity-70">Sử dụng HTTPS hoặc Localhost để mở Camera</p>
+            <div id="scan-result-card" class="mt-6 hidden bg-green-500 text-white p-4 rounded-xl flex items-center gap-4 animate-bounce">
+                <i class="bi bi-check-circle-fill text-2xl"></i>
+                <div class="text-left">
+                    <p class="text-xs uppercase font-bold opacity-80">Điểm danh thành công</p>
+                    <p id="scan-result-name" class="font-bold"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        let appData = { classes: [] };
+        const STORAGE_KEY = 'qr_attendance_data_v1';
+        let currentClassId = null;
+        let editingStudentId = null;
+        let editingClassId = null;
+        let html5QrCode = null;
+
+        function init() {
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            if (savedData) appData = JSON.parse(savedData);
+            document.getElementById('report-date-select').value = getTodayString();
+            renderDashboard();
+            updateReportSelect();
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        }
+
+        function getTodayString() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function showView(viewName) {
+            document.querySelectorAll('.view-content').forEach(view => view.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            if(viewName === 'dashboard') renderDashboard();
+        }
+
+        // --- DASHBOARD ---
+        function renderDashboard() {
+            const grid = document.getElementById('class-grid');
+            grid.innerHTML = '';
+            const today = getTodayString();
+
+            appData.classes.forEach(cls => {
+                const total = cls.students.length;
+                const presentCount = cls.students.filter(s => s.attendance[today] === true).length;
+                const percent = total > 0 ? Math.round((presentCount / total) * 100) : 0;
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl card-shadow p-6 transition-all hover:-translate-y-1 cursor-pointer group";
+                card.onclick = () => viewClassDetail(cls.classId);
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center text-xl font-bold group-hover:bg-blue-500 group-hover:text-white transition-all">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="event.stopPropagation(); editClass('${cls.classId}')" class="p-2 text-gray-400 hover:text-blue-500"><i class="bi bi-pencil-square"></i></button>
+                            <button onclick="event.stopPropagation(); deleteClass('${cls.classId}')" class="p-2 text-gray-400 hover:text-red-500"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </div>
+                    <h3 class="text-lg font-bold mb-1">${cls.className}</h3>
+                    <div class="flex justify-between text-sm text-gray-500 mb-4">
+                        <span>Sĩ số: ${total}</span>
+                        <span class="text-green-600 font-medium">Có mặt: ${presentCount}</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2 rounded-full mb-6">
+                        <div class="bg-green-500 h-2 rounded-full" style="width: ${percent}%"></div>
+                    </div>
+                    <button class="w-full primary-bg text-white py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2">
+                        MỞ ĐIỂM DANH <i class="bi bi-arrow-right-short"></i>
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- SCANNER LOGIC (IMPROVED) ---
+        function openScanner() {
+            const scannerModal = document.getElementById('modal-scanner');
+            const statusText = document.getElementById('scanner-status');
+            const infoText = document.getElementById('scanner-info');
+            
+            scannerModal.classList.remove('hidden');
+            document.getElementById('scan-result-card').classList.add('hidden');
+            statusText.innerText = "Đang khởi động camera...";
+
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+                statusText.innerText = "Cảnh báo bảo mật!";
+                infoText.innerHTML = "Trình duyệt chặn Camera do không dùng HTTPS. Tính năng quét có thể không hoạt động.";
+            } else {
+                infoText.innerText = "Vui lòng cho phép quyền truy cập máy ảnh...";
+            }
+
+            // Đợi UI render xong hoàn toàn mới mount camera (Rất quan trọng)
+            setTimeout(() => {
+                startCameraProcess(statusText, infoText);
+            }, 300);
+        }
+
+        async function startCameraProcess(statusText, infoText) {
+            try {
+                // Lấy danh sách camera (Cách này ép trình duyệt xin quyền chuẩn nhất)
+                const cameras = await Html5Qrcode.getCameras();
+                
+                if (cameras && cameras.length > 0) {
+                    if (html5QrCode) {
+                        await html5QrCode.stop().catch(() => {});
+                    }
+
+                    html5QrCode = new Html5Qrcode("reader");
+                    const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+                    // Tìm camera sau (nếu có), nếu không dùng camera đầu tiên tìm được
+                    let cameraId = cameras[0].id;
+                    const backCam = cameras.find(c => c.label.toLowerCase().includes('back') || c.label.toLowerCase().includes('sau'));
+                    if (backCam) cameraId = backCam.id;
+
+                    await html5QrCode.start(cameraId, config, onScanSuccess);
+                    
+                    statusText.innerText = "Quét mã QR học sinh";
+                    infoText.innerText = "Vui lòng đưa mã vào khung hình";
+                } else {
+                    throw new Error("Không tìm thấy thiết bị máy ảnh.");
+                }
+            } catch (err) {
+                console.error("Camera Error:", err);
+                statusText.innerText = "Không thể mở máy ảnh!";
+                infoText.innerText = "Lỗi: " + (err.message || err) + ". Vui lòng cấp quyền Camera ở thanh địa chỉ.";
+            }
+        }
+
+        function onScanSuccess(decodedText) {
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+            const student = cls.students.find(s => s.qrCode === decodedText || s.studentId === decodedText);
+            const today = getTodayString();
+
+            if (student) {
+                if (student.attendance[today]) {
+                    document.getElementById('scanner-status').innerText = student.studentName + " đã điểm danh!";
+                    return;
+                }
+
+                student.attendance[today] = true;
+                saveData();
+                
+                document.getElementById('scan-result-name').innerText = student.studentName;
+                document.getElementById('scan-result-card').classList.remove('hidden');
+                
+                setTimeout(() => {
+                    document.getElementById('scan-result-card').classList.add('hidden');
+                    document.getElementById('scanner-status').innerText = "Tiếp tục quét...";
+                }, 2000);
+            } else {
+                document.getElementById('scanner-status').innerText = "Không tìm thấy học sinh này!";
+            }
+        }
+
+        async function closeScanner() {
+            if (html5QrCode) {
+                try { await html5QrCode.stop(); } catch(e) {}
+            }
+            document.getElementById('modal-scanner').classList.add('hidden');
+            renderStudentList();
+        }
+
+        // --- OTHER FUNCTIONS (CLASS, STUDENT, REPORT) ---
+        function viewClassDetail(id) {
+            currentClassId = id;
+            const cls = appData.classes.find(c => c.classId === id);
+            if (!cls) return;
+            document.getElementById('detail-class-name').innerText = cls.className;
+            renderStudentList();
+            showView('class-detail');
+        }
+
+        function renderStudentList() {
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+            const tbody = document.getElementById('student-table-body');
+            tbody.innerHTML = '';
+            const today = getTodayString();
+
+            const presentCount = cls.students.filter(s => s.attendance[today] === true).length;
+            document.getElementById('detail-class-stats').innerText = `Sĩ số: ${cls.students.length} | Đã có mặt: ${presentCount}`;
+
+            cls.students.forEach((student, index) => {
+                const isPresent = student.attendance[today] === true;
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="px-6 py-4 text-sm">${index + 1}</td>
+                    <td class="px-6 py-4 text-sm font-medium">${student.studentId}</td>
+                    <td class="px-6 py-4 text-sm font-semibold">${student.studentName}</td>
+                    <td class="px-6 py-4">
+                        <span onclick="toggleAttendance('${student.studentId}')" class="cursor-pointer px-3 py-1 rounded-full text-xs font-bold ${isPresent ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                            ${isPresent ? 'CÓ MẶT' : 'VẮNG'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <button onclick="editStudent('${student.studentId}')" class="text-blue-500 mr-2"><i class="bi bi-pencil"></i></button>
+                        <button onclick="deleteStudent('${student.studentId}')" class="text-red-500"><i class="bi bi-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function toggleAttendance(sid) {
+            const today = getTodayString();
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+            const s = cls.students.find(st => st.studentId === sid);
+            s.attendance[today] = !s.attendance[today];
+            saveData();
+            renderStudentList();
+        }
+
+        function filterStudents() {
+            const query = document.getElementById('student-search').value.toLowerCase();
+            const filter = document.getElementById('filter-attendance').value;
+            const today = getTodayString();
+            const rows = document.getElementById('student-table-body').getElementsByTagName('tr');
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+
+            for (let i = 0; i < rows.length; i++) {
+                const s = cls.students[i];
+                const matchText = s.studentName.toLowerCase().includes(query) || s.studentId.toLowerCase().includes(query);
+                const isPresent = s.attendance[today] === true;
+                let matchStatus = true;
+                if (filter === 'present') matchStatus = isPresent;
+                if (filter === 'absent') matchStatus = !isPresent;
+                rows[i].style.display = (matchText && matchStatus) ? '' : 'none';
+            }
+        }
+
+        function saveClass() {
+            const id = document.getElementById('input-class-id').value.trim();
+            const name = document.getElementById('input-class-name').value.trim();
+            if (!id || !name) return alert("Nhập đủ thông tin!");
+
+            if (editingClassId) {
+                const cls = appData.classes.find(c => c.classId === editingClassId);
+                cls.classId = id; cls.className = name;
+            } else {
+                appData.classes.push({ classId: id, className: name, students: [] });
+            }
+            saveData(); closeModals(); renderDashboard();
+        }
+
+        function openAddClassModal() {
+            editingClassId = null;
+            document.getElementById('input-class-id').value = '';
+            document.getElementById('input-class-name').value = '';
+            document.getElementById('modal-class').classList.remove('hidden');
+        }
+
+        function editClass(id) {
+            editingClassId = id;
+            const cls = appData.classes.find(c => c.classId === id);
+            document.getElementById('input-class-id').value = cls.classId;
+            document.getElementById('input-class-name').value = cls.className;
+            document.getElementById('modal-class').classList.remove('hidden');
+        }
+
+        function deleteClass(id) {
+            if(confirm("Xóa lớp này sẽ mất hết dữ liệu học sinh?")) {
+                appData.classes = appData.classes.filter(c => c.classId !== id);
+                saveData(); renderDashboard();
+            }
+        }
+
+        function openAddStudentModal() {
+            editingStudentId = null;
+            document.getElementById('input-student-id').value = '';
+            document.getElementById('input-student-name').value = '';
+            document.getElementById('qr-preview-container').classList.add('hidden');
+            document.getElementById('modal-student').classList.remove('hidden');
+        }
+
+        function saveStudent() {
+            const sid = document.getElementById('input-student-id').value.trim();
+            const name = document.getElementById('input-student-name').value.trim();
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+            if (!sid || !name) return alert("Nhập đủ thông tin!");
+
+            if (editingStudentId) {
+                const s = cls.students.find(st => st.studentId === editingStudentId);
+                s.studentId = sid; s.studentName = name; s.qrCode = sid;
+            } else {
+                cls.students.push({ studentId: sid, studentName: name, qrCode: sid, attendance: {} });
+            }
+            saveData(); closeModals(); renderStudentList();
+        }
+
+        function editStudent(id) {
+            editingStudentId = id;
+            const cls = appData.classes.find(c => c.classId === currentClassId);
+            const s = cls.students.find(st => st.studentId === id);
+            document.getElementById('input-student-id').value = s.studentId;
+            document.getElementById('input-student-name').value = s.studentName;
+            
+            const qrC = document.getElementById('student-qr-code');
+            qrC.innerHTML = '';
+            new QRCode(qrC, { text: s.qrCode, width: 150, height: 150 });
+            document.getElementById('qr-preview-container').classList.remove('hidden');
+            document.getElementById('modal-student').classList.remove('hidden');
+        }
+
+        function deleteStudent(id) {
+            if(confirm("Xóa học sinh này?")) {
+                const cls = appData.classes.find(c => c.classId === currentClassId);
+                cls.students = cls.students.filter(st => st.studentId !== id);
+                saveData(); renderStudentList();
+            }
+        }
+
+        function updateReportSelect() {
+            const sel = document.getElementById('report-class-select');
+            sel.innerHTML = '';
+            appData.classes.forEach(c => {
+                const o = document.createElement('option');
+                o.value = c.classId; o.innerText = c.className; sel.appendChild(o);
+            });
+        }
+
+        function generateReport() {
+            const cid = document.getElementById('report-class-select').value;
+            const date = document.getElementById('report-date-select').value;
+            const cls = appData.classes.find(c => c.classId === cid);
+            const tbody = document.getElementById('report-table-body');
+            tbody.innerHTML = '';
+            cls.students.forEach(s => {
+                const isP = s.attendance[date] === true;
+                tbody.innerHTML += `<tr><td class="px-6 py-4">${s.studentId}</td><td class="px-6 py-4">${s.studentName}</td><td class="px-6 py-4"><span class="px-2 py-1 rounded text-xs font-bold ${isP ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${isP ? 'CÓ MẶT' : 'VẮNG'}</span></td></tr>`;
+            });
+            document.getElementById('report-result').classList.remove('hidden');
+        }
+
+        function exportToExcel() {
+            const table = document.getElementById('report-table');
+            const wb = XLSX.utils.table_to_book(table);
+            XLSX.writeFile(wb, `DiemDanh_${getTodayString()}.xlsx`);
+        }
+
+        function closeModals() {
+            document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden'));
+        }
+
+        function resetData() {
+            if(confirm("Xóa hết dữ liệu?")) { localStorage.clear(); location.reload(); }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
